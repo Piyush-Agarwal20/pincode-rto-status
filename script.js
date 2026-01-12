@@ -1,16 +1,4 @@
-// High RTO states based on vehicle registration costs
-const HIGH_RTO_STATES = [
-    'MAHARASHTRA',
-    'KARNATAKA',
-    'DELHI',
-    'TELANGANA',
-    'TAMIL NADU',
-    'GUJARAT',
-    'HARYANA',
-    'RAJASTHAN',
-    'PUNJAB'
-];
-
+// Pincode database loaded from JSON file
 let pincodeDatabase = [];
 
 // Load the pincode database from JSON file
@@ -35,8 +23,40 @@ function isValidPincode(pincode) {
 
 // Find pincode in database
 function findPincodeData(pincode) {
-    console.log('Searching for pincode:', pincode);
-    return pincodeDatabase.find(item => item.Pincode === pincode);
+    
+    return pincodeDatabase.find(item => {
+        return item.pincode === pincode
+    }
+    );
+}
+
+// Validate pincode using Indian Postal API
+async function validatePincodeWithAPI(pincode) {
+    try {
+        const response = await fetch(`https://api.postalpincode.in/pincode/${pincode}`);
+        const data = await response.json();
+        
+        if (data && data[0] && data[0].Status === 'Success' && data[0].PostOffice && data[0].PostOffice.length > 0) {
+            // Return the first post office data
+            const postOffice = data[0].PostOffice[0];
+            return {
+                success: true,
+                data: {
+                    pincode: pincode,
+                    district: postOffice.District || postOffice.Block || 'Unknown',
+                    state: postOffice.State || 'Unknown',
+                    region: postOffice.Region || 'Unknown',
+                    division: postOffice.Division || 'Unknown',
+                    postOfficeName: postOffice.Name || 'Unknown',
+                    country: postOffice.Country || 'India'
+                }
+            };
+        }
+        return { success: false };
+    } catch (error) {
+        console.error('API Error:', error);
+        return { success: false };
+    }
 }
 
 // Check RTO status
@@ -66,78 +86,75 @@ async function checkRTO() {
     loader.classList.add('show');
     checkBtn.disabled = true;
 
-    // Simulate API call delay for better UX
-    await new Promise(resolve => setTimeout(resolve, 500));
-
-    // Find pincode in local database
-    const pincodeData = findPincodeData(pincode);
-
-    if (!pincodeData) {
-        // Try to validate with external API
-        try {
-            const isValid = await validatePincodeWithAPI(pincode);
-            loader.classList.remove('show');
-            checkBtn.disabled = false;
-            
-            if (isValid) {
-                showError('Pincode exists but not in our RTO database. Please try another pincode.');
-            } else {
-                showError('Invalid pincode. This pincode does not exist in India.');
-            }
-            return;
-        } catch (error) {
-            loader.classList.remove('show');
-            checkBtn.disabled = false;
-            showError('Pincode not found in our database. Please verify and try again.');
-            return;
-        }
-    }
-
-    // Hide loader
-    loader.classList.remove('show');
-    checkBtn.disabled = false;
-
-    // Check if state is high RTO
-    const stateName = pincodeData.state.toUpperCase();
-    const isHighRTO = HIGH_RTO_STATES.includes(stateName);
-
-    // Display result
-    displayResult(pincodeData, isHighRTO);
-}
-
-// Validate pincode using India Post API
-async function validatePincodeWithAPI(pincode) {
     try {
-        const response = await fetch(`https://api.postalpincode.in/pincode/${pincode}`);
-        const data = await response.json();
+        // First, check if pincode exists in our HIGH RTO database (JSON file)
+        const localData = findPincodeData(pincode);
         
-        if (data && data[0] && data[0].Status === 'Success') {
-            return true;
+        // CRITICAL LOGIC: If pincode is in JSON database, it's HIGH RTO
+        // If NOT in JSON database, it's LOW/MODERATE RTO
+        const isHighRTO = localData !== undefined && localData !== null;
+        
+        // Now validate with Indian Postal API for real-time data
+        const apiResult = await validatePincodeWithAPI(pincode);
+        
+        loader.classList.remove('show');
+        checkBtn.disabled = false;
+        
+        if (apiResult.success) {
+            // Use API data for display, but RTO status is based on JSON database presence
+            displayResult(apiResult.data, isHighRTO, true);
+        } else if (localData) {
+            // API failed but we have local data - it's HIGH RTO
+            displayResult(localData, true, false);
+        } else {
+            // Not in database and API also failed
+            showError('Invalid pincode. This pincode does not exist in India. Please verify and try again.');
         }
-        return false;
     } catch (error) {
-        console.error('API Error:', error);
-        return false;
+        loader.classList.remove('show');
+        checkBtn.disabled = false;
+        showError('Unable to validate pincode. Please check your internet connection and try again.');
+        console.error('Error:', error);
     }
 }
 
 // Display result
-function displayResult(data, isHighRTO) {
+function displayResult(data, isHighRTO, fromAPI) {
     const resultDiv = document.getElementById('result');
     
     let statusClass, statusIcon, statusText, statusMessage;
     
+    // CORRECTED LOGIC: isHighRTO means it's in JSON database = HIGH RTO
     if (isHighRTO) {
         statusClass = 'high-rto';
         statusIcon = '🔴';
         statusText = 'High RTO State';
-        statusMessage = 'This pincode belongs to a high RTO state. Vehicle registration costs are typically higher in this state.';
+        statusMessage = 'This pincode is in a HIGH RTO state. Vehicle registration costs are typically HIGHER in this region.';
     } else {
         statusClass = 'moderate-rto';
         statusIcon = '🟢';
-        statusText = 'Moderate/Low RTO State';
-        statusMessage = 'This pincode belongs to a moderate to low RTO state. Vehicle registration costs are relatively lower in this state.';
+        statusText = 'Low/Moderate RTO State';
+        statusMessage = 'This pincode is in a LOW/MODERATE RTO state. Vehicle registration costs are typically LOWER in this region.';
     }
+
+    let additionalInfo = '';
+    if (fromAPI && data.postOfficeName) {
+        additionalInfo = `
+            <div class="detail-row">
+                <span class="detail-label">Post Office:</span> ${data.postOfficeName}
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Region:</span> ${data.region}
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Division:</span> ${data.division}
+            </div>
+        `;
+    }
+
+    const dataSource = fromAPI 
+        ? '<p style="font-size: 12px; color: #888; margin-top: 10px;">✓ Verified with Indian Postal Service API</p>' 
+        : '<p style="font-size: 12px; color: #888; margin-top: 10px;">ℹ Data from local database</p>';
 
     resultDiv.innerHTML = `
         <div class="result-title">
@@ -147,7 +164,7 @@ function displayResult(data, isHighRTO) {
         <div class="result-details">
             <p>${statusMessage}</p>
             <div class="detail-row">
-                <span class="detail-label">Pincode:</span> ${data.Pincode}
+                <span class="detail-label">Pincode:</span> ${data.pincode}
             </div>
             <div class="detail-row">
                 <span class="detail-label">District:</span> ${data.district}
@@ -155,6 +172,8 @@ function displayResult(data, isHighRTO) {
             <div class="detail-row">
                 <span class="detail-label">State:</span> ${data.state}
             </div>
+            ${additionalInfo}
+            ${dataSource}
         </div>
     `;
 
