@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTO State Checker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>🚗 RTO State Checker</h1>
+        <p class="subtitle">Check if your pincode belongs to a high RTO state</p>
+        
+        <div class="input-group">
+            <label for="pincode">Enter Pincode</label>
+            <input 
+                type="text" 
+                id="pincode" 
+                placeholder="e.g., 110001" 
+                maxlength="6"
+            >
+        </div>
+
+        <button id="checkBtn" onclick="checkRTO()">Check RTO Status</button>
+        
+        <div class="loader" id="loader"></div>
+        
+        <div class="result" id="result"></div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
