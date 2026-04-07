@@ -202,6 +202,7 @@ document.getElementById('pincode').addEventListener('keypress', function(e) {
     }
 });
 
+
 // Allow only numbers in pincode input
 document.getElementById('pincode').addEventListener('input', function(e) {
     this.value = this.value.replace(/[^0-9]/g, '');

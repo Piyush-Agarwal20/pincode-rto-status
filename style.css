@@ -179,6 +179,30 @@ button:disabled {
     margin: 20px auto;
 }
 
+.feedback-link,
+.back-link {
+  display: inline-block;
+  margin-top: 20px;
+  color: #0d47a1;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.feedback-link:hover,
+.back-link:hover {
+  text-decoration: underline;
+}
+
+textarea {
+  width: 100%;
+  min-height: 120px;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+}
+
+
 @keyframes spin {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
